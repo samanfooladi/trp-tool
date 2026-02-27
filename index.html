@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ابزار ارزیابی TRP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="trp-tool.css"/>
+</head>
+<body>
+<div id="app">
+  <header class="header">
+    <div class="header-logo">
+      <div class="header-icon">🛡</div>
+      <div>
+        <div class="header-title">ابزار ارزیابی TRP</div>
+        <div class="header-subtitle" id="hdr-sub">پروژه جدید · ۰٪ تکمیل</div>
+      </div>
+    </div>
+    <div class="header-stats" id="hdr-stats"></div>
+    <div class="header-actions">
+      <button class="btn btn-ghost btn-sm" onclick="openProjectModal()">⚙ اطلاعات پروژه</button>
+      <button class="btn btn-ghost btn-sm" onclick="openOllamaModal()">🤖 Ollama</button>
+      <!-- ─── دکمه‌های ذخیره/بارگذاری ─── -->
+      <button class="btn btn-ghost btn-sm" onclick="importJSON()" title="بارگذاری فایل JSON قبلی">📂 بارگذاری</button>
+      <button class="btn btn-ghost btn-sm" onclick="clearStorage()" title="پاک کردن تمام داده‌ها">🗑 پاک‌کردن</button>
+      <!-- ─── دکمه‌های خروجی ─── -->
+      <button class="btn btn-primary btn-sm" onclick="exportToJSON()" title="خروجی JSON برای تبدیل به Word">📦 خروجی Word</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- ستون راست: لیست الزامات -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <input class="sidebar-search" id="search-input" placeholder="🔍 جستجو..." oninput="applyFilters()"/>
+        <div class="filter-row" id="cat-filters"></div>
+        <div class="filter-row" id="status-filters"></div>
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+      </div>
+      <div class="req-list" id="req-list"></div>
+    </aside>
+
+    <!-- ستون وسط: محتوای اصلی -->
+    <main class="main" id="main-area">
+      <div class="empty-state">
+        <div class="empty-icon">🔍</div>
+        <div class="empty-title">یک الزام انتخاب کنید</div>
+        <div class="empty-desc">از لیست سمت راست، الزامی را برای ارزیابی انتخاب کنید</div>
+      </div>
+    </main>
+
+    <!-- ستون چپ: کارت راهنما -->
+    <aside class="hint-col" id="hint-col">
+      <div class="hint-card" id="hint-card">
+        <div class="hint-card-empty" id="hint-card-empty">
+          <span class="hint-card-empty-icon">💡</span>
+          <span class="hint-card-empty-title">راهنمای بند</span>
+          <span class="hint-card-empty-sub">روی هر بند کلیک کنید تا راهنمای ارزیابی آن اینجا نمایش داده شود</span>
+        </div>
+        <div class="hint-card-body" id="hint-card-body" style="display:none">
+          <div class="hint-card-top">
+            <span class="hint-card-icon">💡</span>
+            <span class="hint-card-label">راهنمای ارزیابی</span>
+          </div>
+          <div class="hint-card-band" id="hint-card-band"></div>
+          <div class="hint-card-text" id="hint-card-text"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- PROJECT MODAL -->
+<div class="modal-overlay" id="project-modal" style="display:none" onclick="if(event.target===this)closeProjectModal()">
+  <div class="modal">
+    <div class="modal-title">🛡 اطلاعات پروژه</div>
+    <div class="modal-field"><div class="field-label">نام پروژه / سامانه</div><input class="modal-input" id="proj-name" placeholder="مثال: سامانه جامع مالی"/></div>
+    <div class="modal-field"><div class="field-label">نام شرکت</div><input class="modal-input" id="proj-company" placeholder="نام شرکت یا سازمان"/></div>
+    <div class="modal-field"><div class="field-label">نام ارزیاب</div><input class="modal-input" id="proj-evaluator" placeholder="نام و نام خانوادگی ارزیاب"/></div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="saveProject()">شروع ارزیابی ›</button>
+  </div>
+</div>
+
+<!-- OLLAMA MODAL -->
+<div class="modal-overlay" id="ollama-modal" style="display:none" onclick="if(event.target===this)closeOllamaModal()">
+  <div class="modal">
+    <div class="modal-title">🤖 تنظیمات Ollama</div>
+    <div class="info-box">
+      آدرس سرور Ollama شرکت را وارد کنید.<br/>
+      معمولاً به شکل <code>http://192.168.x.x:11434</code> است.<br/>
+      <strong>مهم:</strong> ادمین سرور باید CORS را فعال کند:<br/>
+      <code>OLLAMA_ORIGINS=* ollama serve</code>
+    </div>
+    <div class="modal-field">
+      <div class="field-label">آدرس سرور Ollama</div>
+      <input class="modal-input" id="ollama-url" style="direction:ltr" value="http://localhost:11434"/>
+    </div>
+    <div class="modal-field">
+      <div class="field-label">نام مدل</div>
+      <input class="modal-input" id="ollama-model" style="direction:ltr" value="llama3"/>
+      <div style="font-size:.65rem;color:var(--text2);margin-top:3px">مثال: llama3، mistral، gemma2</div>
+    </div>
+    <div class="test-status" id="ollama-test-result"></div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-ghost btn-sm" style="flex:1;justify-content:center" onclick="testOllama()">🔌 تست اتصال</button>
+      <button class="btn btn-primary" style="flex:1;justify-content:center" onclick="saveOllama()">ذخیره تنظیمات</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-el" class="toast" style="display:none"></div>
+<script src="trp-tool.js"></script>
+</body>
+</html>
