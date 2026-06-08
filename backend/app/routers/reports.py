@@ -11,7 +11,7 @@ from ..data.frameworks import _FW
 from ..database import get_db
 from ..deps import get_current_user, log_action
 from ..models import Assessment, Company, System, User
-from ..wordgen import build_brp, build_report
+from ..wordgen import build_brp, build_report, fill_trp, template_available
 from ._service import assemble_results
 
 router = APIRouter(prefix="/api/assessments", tags=["reports"])
@@ -39,7 +39,7 @@ def _docx_response(content: bytes, filename: str) -> Response:
 
 @router.get("/{assessment_id}/report")
 def download_report(
-    assessment_id: int,
+    assessment_id: int, plain: bool = False,
     db: Session = Depends(get_db), user: User = Depends(get_current_user),
 ):
     a = db.get(Assessment, assessment_id)
@@ -47,7 +47,15 @@ def download_report(
         raise HTTPException(status_code=404, detail="ارزیابی یافت نشد")
     catalog, results = assemble_results(db, a)
     meta = _meta(db, a, user)
-    content = build_report(_FW[a.framework]["label"], meta, catalog, results)
+    # TRP uses the organisation's official template; ?plain=true forces the
+    # generated layout. Any template error falls back to the generator.
+    if a.framework == "trp" and not plain and template_available():
+        try:
+            content = fill_trp(meta, catalog, results)
+        except Exception:
+            content = build_report(_FW[a.framework]["label"], meta, catalog, results)
+    else:
+        content = build_report(_FW[a.framework]["label"], meta, catalog, results)
     log_action(db, user, "download_report", "assessment", a.id, detail=a.framework)
     fname = f"{a.framework.upper()}_{meta['system_name'] or 'report'}.docx"
     return _docx_response(content, fname)
