@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Local env / secrets
+backend/.env
+.env
+
+# Runtime data
+backend/uploads/*
+!backend/uploads/.gitkeep
+*.db
+*.sqlite3
+
+# Editor / OS / tooling
+.claude/
+.DS_Store
+*.log
+node_modules/
